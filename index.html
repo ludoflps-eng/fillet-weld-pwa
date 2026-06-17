@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#f0a500"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Weld Calc"/>
+<link rel="manifest" href="manifest.json"/>
+<title>Fillet Weld Calculator</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+body{font-family:'Segoe UI',sans-serif;background:#1a1a2e;color:#eee;min-height:100vh;padding:12px;padding-bottom:env(safe-area-inset-bottom,12px)}
+h1{text-align:center;padding:10px 0 14px;font-size:1.15rem;color:#f0a500;letter-spacing:1px}
+
+.card{background:#22223a;border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:.75rem;font-weight:700;color:#f0a500;text-transform:uppercase;letter-spacing:.8px;margin-bottom:14px;border-bottom:1px solid #333;padding-bottom:8px}
+
+.pgrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field label{display:block;font-size:.72rem;color:#aaa;margin-bottom:4px}
+.field input{width:100%;padding:10px 12px;border-radius:8px;border:1.5px solid #444;background:#2a2a4a;color:#eee;font-size:1rem;outline:none;transition:border .2s;-webkit-appearance:none}
+.field input:focus{border-color:#f0a500}
+.field input[readonly]{color:#f0a500;background:#1a1a2e;border-color:#333}
+.field .unit{font-size:.65rem;color:#777;margin-top:3px}
+.calc-btn{grid-column:1/-1;margin-top:6px;padding:12px;background:#f0a500;color:#1a1a2e;border:none;border-radius:10px;font-weight:700;font-size:.95rem;cursor:pointer;touch-action:manipulation}
+.calc-btn:active{background:#e09400}
+
+#svgWrap{display:flex;justify-content:center}
+#weldSvg{width:100%;max-height:240px}
+
+.res-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.res-card{background:#2a2a4a;border-radius:10px;padding:10px;text-align:center}
+.res-card .lbl{font-size:.62rem;color:#aaa;margin-bottom:3px;line-height:1.3}
+.res-card .val{font-size:1.05rem;font-weight:700;color:#f0a500}
+.res-card .unt{font-size:.62rem;color:#777;margin-top:2px}
+
+.res-highlights{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.res-big{background:#2a2a4a;border-radius:10px;padding:14px;text-align:center}
+.res-big .lbl{font-size:.7rem;color:#aaa;margin-bottom:4px}
+.res-big .val{font-size:1.6rem;font-weight:700}
+.res-big .unt{font-size:.72rem;color:#888}
+
+.formula-toggle{width:100%;padding:12px 14px;background:#2a2a4a;border:1px solid #444;border-radius:10px;color:#f0a500;font-weight:700;cursor:pointer;text-align:left;font-size:.8rem;display:flex;justify-content:space-between;align-items:center;touch-action:manipulation}
+.formula-toggle:active{background:#333355}
+.formula-box{background:#1a1a2e;border:1px solid #2a2a4a;border-top:none;border-radius:0 0 10px 10px;padding:14px;display:none;gap:10px;flex-direction:column}
+.formula-box.open{display:flex}
+.frow{display:flex;align-items:flex-start;gap:8px;font-size:.78rem}
+.frow .tag{background:#f0a500;color:#1a1a2e;border-radius:4px;padding:2px 7px;font-weight:700;font-size:.68rem;white-space:nowrap;margin-top:2px}
+.frow .expr{color:#ccc;line-height:1.6}
+.frow .expr b{color:#fff}
+.fsub{font-size:.68rem;color:#888;padding-top:8px;border-top:1px solid #2a2a4a}
+
+.install-banner{display:none;background:#f0a500;color:#1a1a2e;border-radius:12px;padding:12px 16px;margin-bottom:14px;font-size:.82rem;font-weight:600;align-items:center;justify-content:space-between;gap:10px}
+.install-banner.show{display:flex}
+.install-btn{background:#1a1a2e;color:#f0a500;border:none;border-radius:8px;padding:8px 14px;font-weight:700;font-size:.8rem;cursor:pointer;white-space:nowrap;touch-action:manipulation}
+</style>
+</head>
+<body>
+
+<div class="install-banner" id="installBanner">
+  <span>Add to home screen for offline use</span>
+  <button class="install-btn" id="installBtn">Install</button>
+</div>
+
+<h1>Fillet Weld Calculator</h1>
+
+<div class="card">
+  <h2>Parameters</h2>
+  <div class="pgrid">
+    <div class="field">
+      <label>Throat thickness a</label>
+      <input type="number" id="inp_a" placeholder="e.g. 6" min="0" step="0.1" inputmode="decimal" oninput="calculate()"/>
+      <div class="unit">mm</div>
+    </div>
+    <div class="field">
+      <label>Leg size z</label>
+      <input type="number" id="inp_z" placeholder="auto" min="0" step="0.1" readonly/>
+      <div class="unit">mm — z = √2 × a</div>
+    </div>
+    <div class="field">
+      <label>Overfill height h</label>
+      <input type="number" id="inp_h" placeholder="e.g. 1" min="0" step="0.1" inputmode="decimal" oninput="calculate()"/>
+      <div class="unit">mm</div>
+    </div>
+    <div class="field">
+      <label>Weld angle α</label>
+      <input type="number" id="inp_alpha" value="90" min="30" max="150" step="1" inputmode="decimal" oninput="calculate()"/>
+      <div class="unit">degrees (default 90°)</div>
+    </div>
+    <div class="field" style="grid-column:1/-1">
+      <label>Weld length L</label>
+      <input type="number" id="inp_L" placeholder="e.g. 200" min="0" step="1" inputmode="decimal" oninput="calculate()"/>
+      <div class="unit">mm</div>
+    </div>
+    <button class="calc-btn" onclick="calculate()">Calculate</button>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Cross-Section</h2>
+  <div id="svgWrap">
+    <svg id="weldSvg" viewBox="45 50 200 182" xmlns="http://www.w3.org/2000/svg"></svg>
+  </div>
+</div>
+
+<div class="card">
+  <h2>Results</h2>
+  <div class="res-grid">
+    <div class="res-card"><div class="lbl">Triangle Area A₁</div><div class="val" id="r-A1">—</div><div class="unt">mm²</div></div>
+    <div class="res-card"><div class="lbl">Overfill Area A₂</div><div class="val" id="r-A2">—</div><div class="unt">mm²</div></div>
+    <div class="res-card"><div class="lbl">Total Area A</div><div class="val" id="r-A">—</div><div class="unt">mm²</div></div>
+  </div>
+  <div class="res-highlights">
+    <div class="res-big"><div class="lbl">Weld Volume V</div><div class="val" id="r-V" style="color:#4fc3f7">—</div><div class="unt">cm³</div></div>
+    <div class="res-big"><div class="lbl">Weld Weight G</div><div class="val" id="r-G" style="color:#a5d6a7">—</div><div class="unt">kg</div></div>
+  </div>
+
+  <button class="formula-toggle" onclick="toggleFormulas()">
+    <span>Calculation Method</span>
+    <span id="fArrow">▼</span>
+  </button>
+  <div class="formula-box" id="formulaBox">
+    <div class="frow"><span class="tag">A₁</span><span class="expr">= a² · tan(α/2) <b>[mm²]</b></span></div>
+    <div class="frow"><span class="tag">l</span><span class="expr">= 2a · tan(α/2) <b>[mm]</b></span></div>
+    <div class="frow"><span class="tag">A₂</span><span class="expr">= (l · h · 2) / 3 <b>[mm²]</b></span></div>
+    <div class="frow"><span class="tag">A</span><span class="expr">= A₁ + A₂ <b>[mm²]</b></span></div>
+    <div class="frow"><span class="tag">V</span><span class="expr">= A · L / 1000 <b>[cm³]</b></span></div>
+    <div class="frow"><span class="tag">G</span><span class="expr">= V · 7.85 / 1000 <b>[kg]</b></span></div>
+    <div class="fsub">z = √2 · a &nbsp;|&nbsp; Steel density ρ = 7850 kg/m³</div>
+  </div>
+</div>
+
+<script>
+const DEG = Math.PI / 180;
+
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  document.getElementById('installBanner').classList.add('show');
+});
+document.getElementById('installBtn').addEventListener('click', async () => {
+  if (!deferredPrompt) return;
+  deferredPrompt.prompt();
+  const { outcome } = await deferredPrompt.userChoice;
+  if (outcome === 'accepted') document.getElementById('installBanner').classList.remove('show');
+  deferredPrompt = null;
+});
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+function getVals() {
+  return {
+    a:     parseFloat(document.getElementById('inp_a').value)     || 0,
+    h:     parseFloat(document.getElementById('inp_h').value)     || 0,
+    L:     parseFloat(document.getElementById('inp_L').value)     || 0,
+    alpha: parseFloat(document.getElementById('inp_alpha').value) || 90
+  };
+}
+
+function set(id, v) { document.getElementById(id).textContent = v; }
+
+function calculate() {
+  const { a, h, L, alpha } = getVals();
+  const ar = alpha * DEG;
+  const t  = Math.tan(ar / 2);
+  const z  = Math.sqrt(2) * a;
+  const A1 = a * a * t;
+  const l  = 2 * a * t;
+  const A2 = (l * h * 2) / 3;
+  const A  = A1 + A2;
+  const V  = A * L / 1000;
+  const G  = V * 7.85 / 1000;
+
+  document.getElementById('inp_z').value = a > 0 ? z.toFixed(2) : '';
+  set('r-A1', A1.toFixed(2));
+  set('r-A2', A2.toFixed(2));
+  set('r-A',  A.toFixed(2));
+  set('r-V',  V.toFixed(3));
+  set('r-G',  G.toFixed(4));
+  drawSvg();
+}
+
+function toggleFormulas() {
+  const b = document.getElementById('formulaBox');
+  b.classList.toggle('open');
+  document.getElementById('fArrow').textContent = b.classList.contains('open') ? '▲' : '▼';
+}
+
+function sEl(svg, tag, attrs) {
+  const el = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  svg.appendChild(el); return el;
+}
+function sRect(svg,x,y,w,h,f)        { sEl(svg,'rect',{x,y,width:w,height:h,fill:f,rx:2}); }
+function sPoly(svg,pts,s,f,op)        { sEl(svg,'polygon',{points:pts.join(' '),fill:f,'fill-opacity':op,stroke:s,'stroke-width':'1.5'}); }
+function sPath(svg,d,s,f,op)          { sEl(svg,'path',{d,fill:f,'fill-opacity':op,stroke:s,'stroke-width':'1.5'}); }
+function sLine(svg,x1,y1,x2,y2,s,sw,da){ sEl(svg,'line',{x1,y1,x2,y2,stroke:s,'stroke-width':sw||1,'stroke-dasharray':da||'none',opacity:.8}); }
+function sTxt(svg,x,y,txt,f,sz)       { const e=sEl(svg,'text',{x,y,fill:f,'font-size':sz||'0.8rem','font-family':'Segoe UI,sans-serif'}); e.textContent=txt; return e; }
+function sTxtC(svg,x,y,txt,f,sz)      { const e=sEl(svg,'text',{x,y,fill:f,'font-size':sz||'0.8rem','text-anchor':'middle','font-family':'Segoe UI,sans-serif'}); e.textContent=txt; return e; }
+function dH(svg,x1,x2,y,c)           { sLine(svg,x1,y,x2,y,c,1,'4,2'); sLine(svg,x1,y-3,x1,y+3,c,1.5,'none'); sLine(svg,x2,y-3,x2,y+3,c,1.5,'none'); }
+function sArc(svg,cx,cy,r,deg,c)      { const x1=cx-r,y1=cy,x2=cx,y2=cy-r; sEl(svg,'path',{d:`M ${x1},${y1} A ${r},${r} 0 0,1 ${x2},${y2}`,fill:'none',stroke:c,'stroke-width':'1.5',opacity:.8}); }
+
+function drawSvg() {
+  const { a, h, alpha } = getVals();
+  const aV = a || 6, hV = h || 0;
+  const svg = document.getElementById('weldSvg');
+  svg.innerHTML = '';
+  const cx = 200, cy = 175;
+  const sc = Math.min(14, 100 / aV);
+  const aS = aV * sc;
+  const hS = hV * sc;
+  sRect(svg, 60, cy, 220, 15, '#4a4a6a');
+  sTxt(svg, 185, cy + 11, 'Plate 2', '#999', '0.7rem');
+  sRect(svg, cx - 7, 45, 15, 130, '#4a4a6a');
+  sTxt(svg, cx + 12, 85, 'Plate 1', '#999', '0.7rem');
+  sPoly(svg, [`${cx},${cy}`, `${cx-aS},${cy}`, `${cx},${cy-aS}`], '#c0392b', '#e74c3c', 0.8);
+  if (hV > 0) {
+    const midX = cx - aS / 2, midY = cy - aS / 2;
+    const perpX = midX - hS * Math.SQRT2, perpY = midY - hS * Math.SQRT2;
+    sPath(svg, `M ${cx},${cy-aS} Q ${perpX},${perpY} ${cx-aS},${cy} Z`, '#7b2fa0', '#9b59b6', 0.75);
+  }
+  dH(svg, cx - aS, cx, cy + 26, '#f0a500');
+  const zVal = parseFloat(document.getElementById('inp_z').value) || 0;
+  sTxtC(svg, cx - aS / 2, cy + 38, zVal ? `z=${zVal}` : 'z', '#f0a500', '0.7rem');
+  sLine(svg, cx, cy, cx - aS, cy - aS, '#888', 1, '4,2');
+  sTxtC(svg, cx - aS / 2 - 10, cy - aS / 2, a ? `a=${a}` : 'a', '#aaa', '0.68rem');
+  if (hV > 0) {
+    const midX = cx - aS / 2, midY = cy - aS / 2;
+    const hx2 = midX - hS * Math.SQRT2 / 2, hy2 = midY - hS * Math.SQRT2 / 2;
+    sLine(svg, midX, midY, hx2, hy2, '#bb86fc', 1, '4,2');
+    sTxt(svg, hx2 - 16, hy2 - 4, hV ? `h=${hV}` : 'h', '#bb86fc', '0.8rem');
+  }
+  sArc(svg, cx, cy, aS * 0.42, alpha, '#4fc3f7');
+  sTxt(svg, cx - aS * 0.35, cy - aS * 0.2, 'α', '#4fc3f7', '0.77rem');
+  [['A₁','#e74c3c'],['A₂','#9b59b6'],['Dims','#888']].forEach((it, i) => {
+    sRect(svg, 8, 8 + i * 15, 9, 8, it[1]);
+    sTxt(svg, 21, 15 + i * 15, it[0], it[1], '0.63rem');
+  });
+}
+
+drawSvg();
+</script>
+</body>
+</html>
