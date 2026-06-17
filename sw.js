@@ -1,5 +1,5 @@
 const CACHE = 'weld-calc-v1';
-const ASSETS = ['/', '/index.html', '/manifest.json'];
+const ASSETS = ['/fillet-weld-pwa/', '/fillet-weld-pwa/index.html', '/fillet-weld-pwa/manifest.json', '/fillet-weld-pwa/sw.js'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));
